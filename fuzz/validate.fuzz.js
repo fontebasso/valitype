@@ -26,6 +26,7 @@ const RULES = [
   },
   { type: 'string', format: 'json' },
   { type: 'string', format: 'date' },
+  { type: 'number' },
   { type: 'number', min: 1, max: 65535 },
   { type: 'boolean', required: true },
   { type: 'url', required: true },
@@ -39,13 +40,16 @@ const value = fc.oneof(
   fc.string({ unit: 'grapheme', maxLength: 100 }),
   fc
     .uint8Array({ maxLength: 300 })
-    .map((bytes) => Buffer.from(bytes).toString('latin1'))
+    .map((bytes) => Buffer.from(bytes).toString('latin1')),
+  fc.stringMatching(/^-?\d{1,400}(\.\d{1,400})?$/, { size: 'max' })
 )
 
 fc.assert(
   fc.property(fc.constantFrom(...RULES), value, (rule, raw) => {
     try {
-      validateValue('KEY', raw, rule)
+      const result = validateValue('KEY', raw, rule)
+      if (typeof result === 'number' && !Number.isFinite(result))
+        throw new Error(`Non-finite number for ${raw}`)
     } catch (err) {
       if (!(err instanceof ValidationError)) throw err
       if (!CODES.has(err.code)) throw new Error(`Unexpected code ${err.code}`)

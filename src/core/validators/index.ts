@@ -1,3 +1,4 @@
+import { testPattern } from '../pattern.js'
 import type { Matcher } from '../rules.js'
 import { isUrl } from '../url.js'
 
@@ -49,7 +50,7 @@ export const validators = {
     (pattern: RegExp | Matcher, errorMsg?: string): CustomValidatorFn =>
     (value) => {
       if (value === undefined) return true
-      return pattern.test(value)
+      return testPattern(pattern, value)
         ? true
         : errorMsg || `Value does not match pattern ${pattern}`
     },

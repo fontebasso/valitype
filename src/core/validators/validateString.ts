@@ -1,3 +1,4 @@
+import { testPattern } from '../pattern.js'
 import type { StringRule } from '../rules.js'
 import { ValidationError } from '../ValidationError.js'
 import { validators } from './index.js'
@@ -23,7 +24,7 @@ export function validateString(
     throw new ValidationError({ key, value, code, message })
   }
 
-  if (pattern !== undefined && !pattern.test(value))
+  if (pattern !== undefined && !testPattern(pattern, value))
     fail(
       'PATTERN_MISMATCH',
       pattern instanceof RegExp

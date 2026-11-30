@@ -153,7 +153,7 @@ jobs:
         env:
           VERSION: ${{ needs.preflight.outputs.version }}
           NPM_TAG: ${{ needs.preflight.outputs.npm-tag }}
-        run: npm publish "package/valitype-$VERSION.tgz" --access public --tag "$NPM_TAG" --provenance
+        run: npm publish "./package/valitype-$VERSION.tgz" --access public --tag "$NPM_TAG" --provenance
 
       - name: Verify published integrity and provenance
         env:

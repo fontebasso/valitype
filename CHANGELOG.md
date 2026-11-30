@@ -5,6 +5,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.2] - 2026-11-30
+
+### Fixed
+
+* `pattern` and `validators.regex` now return the same result on every call when given a `RegExp` with the `g` or `y` flag. Previously the shared `lastIndex` made a reused regular expression fail on alternate calls. The value is matched from the start each time, `y` keeps matching only at the start, and the `lastIndex` of your regular expression is no longer changed. This also applies to regular expressions created in another realm.
+* `type: 'number'` and `validators.range` now reject decimal inputs that cannot be represented as a finite JavaScript number, using the existing `INVALID_NUMBER` code. Inputs larger than `Number.MAX_VALUE`, such as a 400-digit integer, used to return `Infinity`, and non-zero inputs smaller than the smallest subnormal number, such as `0.` followed by 400 zeros and `1`, used to return `0`. Subnormal numbers and negative zero are still returned as before.
+* The package can be loaded with `require()` on Node.js 22.12 and later. The `exports` field only declared the `import` condition, so `require('valitype')` failed with `ERR_PACKAGE_PATH_NOT_EXPORTED` on every Node.js version.
+
+### Security
+
+* A reused `RegExp` with the `y` flag could accept values that do not match at the start. After a successful match, the next validation continued from the previous `lastIndex`, so `/abc/y` accepted `'zzzabc'`. A reused `RegExp` with the `g` flag could reject valid values. Both are fixed by the change above.
+
+### Packaging
+
+* `exports` now lists `types` first and uses the `default` condition for the ES module build. `import` resolves to the same file as before.
+* The package is marked with `"sideEffects": false`.
+* Declaration maps are no longer published. They pointed to source files that are not part of the package.
+
+### Documentation
+
+* The README describes valitype as strict, type-safe parsing for JavaScript and TypeScript, with examples for environment variables, command-line arguments, query parameters and headers.
+* The README documents the current parsing rules: number grammar and representable range, floating-point rounding, empty strings, defaults, URL limits, string check order and the implementation-defined behavior of `validators.date()` without a complete format.
+* The README has a runtime compatibility table that lists only what is tested, and describes `dist/valitype.umd.js` as an IIFE.
+* `SECURITY.md` documents the supported versions, private vulnerability reporting, and that `ValidationError.value` keeps the raw input.
+* `package.json` has a new description and keywords, and `homepage` points to https://valitype.js.org.
+* The documentation site build adds canonical URLs, page descriptions, Open Graph metadata, `sitemap.xml` and `robots.txt`.
+
+### Maintenance
+
+* The test files are type checked in CI, and type tests in `tests/types` record the current public types.
+* Property-based tests cover number parsing and stateful regular expressions, and the fuzz tests check that numbers are always finite.
+* A `package` workflow packs the library once, checks the tarball with `publint` and `@arethetypeswrong/cli`, and runs a smoke test with `import`, `require()`, the IIFE build, TypeScript and esbuild on the latest Node.js 22, 24 and 26 releases.
+* The `release` workflow publishes the tarball that passed validation. Before publishing it checks the tarball integrity, manifest, repository, npm version and that the version is not yet published, and requires a provenance attestation with `--provenance`. After publishing it checks the registry integrity and provenance.
+* The README TypeScript examples are compiled in CI.
+* A `security-audit` workflow checks all dependencies, including development dependencies, against the GitHub Advisory Database on pull requests, on `main`, daily and before each release. Accepted advisories must be listed in `scripts/security/audit-exceptions.json` for an exact package version, dependency path and set of dependents, with a justification, approval record and review date. One development-only advisory is accepted until 2026-12-31: GHSA-g3hv-75wg-m249 in `minimatch@10.2.6`, used only by `typedoc`.
+* `SECURITY.md` documents the supported Node.js release lines and the end-of-life policy, and `CONTRIBUTING.md` documents the release procedure and what to do if post-publication verification fails.
+* The release workflow verifies the registry signatures of the installed dependencies.
+* Renovate also uses OSV vulnerability data.
+* Added dependency review for pull requests and the OpenSSF Scorecard workflow.
+* Added `publint`, `@arethetypeswrong/cli` and `@types/node` as development dependencies. The package still has no runtime dependencies.
+
 ## [4.0.1] - 2026-11-25
 
 ### Maintenance

@@ -2,6 +2,7 @@
     "out": "docs",
     "entryPoints": ["src/core/rules.ts", "src/core/validateValue.ts", "src/core/ValidationError.ts", "src/core/validators/*.ts"],
     "readme": "typedoc-readme.md",
+    "hostedBaseUrl": "https://valitype.js.org/",
     "cname": "valitype.js.org"
   }
   

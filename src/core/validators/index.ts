@@ -1,9 +1,9 @@
+import { parseDecimal } from '../decimal.js'
+import { testPattern } from '../pattern.js'
 import type { Matcher } from '../rules.js'
 import { isUrl } from '../url.js'
 
 export type CustomValidatorFn = (value: string | undefined) => boolean | string
-
-const DECIMAL_RE = /^-?\d+(\.\d+)?$/
 
 type DatePart = 'YYYY' | 'MM' | 'DD'
 
@@ -49,7 +49,7 @@ export const validators = {
     (pattern: RegExp | Matcher, errorMsg?: string): CustomValidatorFn =>
     (value) => {
       if (value === undefined) return true
-      return pattern.test(value)
+      return testPattern(pattern, value)
         ? true
         : errorMsg || `Value does not match pattern ${pattern}`
     },
@@ -58,9 +58,9 @@ export const validators = {
     (min: number, max: number, errorMsg?: string): CustomValidatorFn =>
     (value) => {
       if (value === undefined) return true
-      if (!DECIMAL_RE.test(value))
+      const num = parseDecimal(value)
+      if (num === undefined)
         return errorMsg || `Value must be between ${min} and ${max}`
-      const num = Number(value)
       return num >= min && num <= max
         ? true
         : errorMsg || `Value must be between ${min} and ${max}`

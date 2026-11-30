@@ -6,6 +6,7 @@ yarn.lock
 
 # build output
 dist/
+/package/
 coverage/
 *.tsbuildinfo
 

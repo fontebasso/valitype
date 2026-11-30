@@ -4,6 +4,7 @@
     "config:recommended",
     "helpers:pinGitHubActionDigests"
   ],
+  "osvVulnerabilityAlerts": true,
   "ignorePaths": [
     "**/node_modules/**",
     "**/bower_components/**",

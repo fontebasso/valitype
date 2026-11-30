@@ -1,7 +1,7 @@
 {
   "name": "valitype",
-  "description": "Zero-dependency environment variable and runtime config validation for TypeScript and JavaScript.",
-  "version": "4.0.1",
+  "description": "Strict, type-safe parsing for JavaScript and TypeScript. Turn strings from environment variables, CLI arguments, query parameters and headers into typed values. Zero dependencies.",
+  "version": "4.0.2",
   "private": false,
   "type": "module",
   "main": "dist/index.js",
@@ -13,20 +13,23 @@
     "build:umd": "node build.umd.mjs",
     "build:watch": "tsc --watch",
     "dev:test": "vitest",
-    "docs": "typedoc",
+    "docs": "typedoc && node scripts/docs/postprocess.mjs docs",
+    "docs:check": "node scripts/docs/check-examples.mjs",
     "format": "prettier --write ./src ./tests",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc -p tsconfig.test.json",
     "fuzz": "npm run build && node fuzz/validate.fuzz.js && node fuzz/url.fuzz.js"
   },
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     }
   },
+  "sideEffects": false,
   "files": [
     "dist"
   ],
@@ -46,26 +49,30 @@
   "bugs": {
     "url": "https://github.com/fontebasso/valitype/issues"
   },
-  "homepage": "https://github.com/fontebasso/valitype#readme",
+  "homepage": "https://valitype.js.org",
   "unpkg": "dist/valitype.umd.js",
   "keywords": [
     "typescript",
     "javascript",
     "validation",
     "validator",
-    "env",
-    "environment",
-    "environment-variables",
-    "process-env",
-    "config",
-    "runtime-config",
+    "parse",
+    "parsing",
+    "parser",
+    "strict",
+    "type-safe",
     "runtime-validation",
-    "zero-dependency",
-    "zod-alternative",
-    "joi-alternative",
-    "yup-alternative"
+    "string",
+    "env",
+    "environment-variables",
+    "config",
+    "cli",
+    "query-string",
+    "zero-dependency"
   ],
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
+    "@types/node": "^22.20.7",
     "@typescript-eslint/eslint-plugin": "^8.62.0",
     "@typescript-eslint/parser": "^8.62.0",
     "@vitest/coverage-v8": "^5.0.5",
@@ -74,6 +81,7 @@
     "eslint-config-prettier": "^10.1.2",
     "fast-check": "^4.10.2",
     "prettier": "^3.5.3",
+    "publint": "^0.3.25",
     "typedoc": "^0.28.19",
     "typescript": "^6.0.3",
     "vitest": "^5.0.5"

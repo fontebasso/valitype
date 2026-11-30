@@ -1,7 +1,6 @@
+import { parseDecimal } from '../decimal.js'
 import type { NumberRule } from '../rules.js'
 import { ValidationError } from '../ValidationError.js'
-
-const DECIMAL_RE = /^-?\d+(\.\d+)?$/
 
 export function validateNumber(
   key: string,
@@ -15,14 +14,14 @@ export function validateNumber(
       code: 'REQUIRED',
       message: `${key} is required and must be a number`,
     })
-  if (!DECIMAL_RE.test(value))
+  const num = parseDecimal(value)
+  if (num === undefined)
     throw new ValidationError({
       key,
       value,
       code: 'INVALID_NUMBER',
       message: `${key} must be a valid number`,
     })
-  const num = Number(value)
   if (rule.min !== undefined && num < rule.min)
     throw new ValidationError({
       key,

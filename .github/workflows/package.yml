@@ -1,0 +1,77 @@
+name: package
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js 26
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build package (ESM + IIFE)
+        run: |
+          npm run build
+          npm run build:umd
+
+      - name: Pack package
+        run: |
+          mkdir -p package
+          npm pack --pack-destination package
+
+      - name: Lint package
+        run: npx publint run package/*.tgz --strict
+
+      - name: Check type resolution
+        run: npx attw package/*.tgz --ignore-rules cjs-resolves-to-esm
+
+      - name: Smoke test packed artifact with TypeScript and bundler consumers
+        run: node scripts/package/smoke.mjs package/*.tgz --tooling
+
+      - name: Upload packed artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: package/*.tgz
+          if-no-files-found: error
+
+  smoke:
+    needs: pack
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [22, 24, 26]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Download packed artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: package
+
+      - name: Smoke test packed artifact
+        run: node scripts/package/smoke.mjs package/*.tgz

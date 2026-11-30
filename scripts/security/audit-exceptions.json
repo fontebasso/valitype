@@ -1,0 +1,18 @@
+[
+  {
+    "advisory": "GHSA-g3hv-75wg-m249",
+    "aliases": ["CVE-2026-118764"],
+    "package": "minimatch",
+    "version": "10.2.6",
+    "path": "node_modules/minimatch",
+    "dependents": ["typedoc@0.28.20"],
+    "severity": "moderate",
+    "reason": "Development-only dependency of typedoc 0.28.20, the latest release, which requires minimatch ^10.2.5. The fix is only available in minimatch 11.0.1, which removes Minimatch#matchOne, used by typedoc's glob expansion; forcing it with overrides makes typedoc fail. The issue requires an attacker-controlled glob pattern, and typedoc only receives patterns from the maintainer-controlled typedoc.json.",
+    "compensatingControls": "typedoc is not shipped in the package and does not run in CI or release workflows; it only runs locally when the maintainer regenerates the documentation site. The daily security audit reports the accepted advisory, fails if any other package, version or dependency path is affected, and fails when this exception no longer matches so it is removed once a compatible fix is installed. Renovate tracks typedoc updates and OSV vulnerability data.",
+    "approval": {
+      "by": "Samuel Fontebasso (maintainer)",
+      "date": "2026-11-30"
+    },
+    "reviewBy": "2026-12-31"
+  }
+]

@@ -5,7 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.0.3] - 2026-11-30
+
+### Fixed
+
+* The `release` workflow passes the packed tarball to `npm publish` as a relative path. Without the leading `./`, npm read `package/valitype-4.0.2.tgz` as a GitHub repository shorthand and stopped before uploading, so 4.0.2 was tagged on GitHub but never published to npm. 4.0.3 contains all the changes listed for 4.0.2.
+
 ## [4.0.2] - 2026-11-30
+
+Tagged on GitHub but not published to npm. Use 4.0.3.
 
 ### Fixed
 

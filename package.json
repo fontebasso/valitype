@@ -1,7 +1,7 @@
 {
   "name": "valitype",
   "description": "Strict, type-safe parsing for JavaScript and TypeScript. Turn strings from environment variables, CLI arguments, query parameters and headers into typed values. Zero dependencies.",
-  "version": "4.0.2",
+  "version": "4.0.3",
   "private": false,
   "type": "module",
   "main": "dist/index.js",

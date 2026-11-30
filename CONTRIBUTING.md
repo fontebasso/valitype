@@ -43,6 +43,7 @@ To check the package that would be published, build and pack it, then run the sm
 
 ```bash
 npm run build && npm run build:umd
+mkdir -p package
 npm pack --pack-destination package
 node scripts/package/smoke.mjs package/valitype-<version>.tgz --tooling
 ```

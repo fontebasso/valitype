@@ -85,6 +85,7 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          mkdir -p package
           npm pack --pack-destination package
           TARBALL="package/valitype-$VERSION.tgz"
           test -f "$TARBALL"

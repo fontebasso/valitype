@@ -31,7 +31,9 @@ jobs:
           npm run build:umd
 
       - name: Pack package
-        run: npm pack --pack-destination package
+        run: |
+          mkdir -p package
+          npm pack --pack-destination package
 
       - name: Lint package
         run: npx publint run package/*.tgz --strict

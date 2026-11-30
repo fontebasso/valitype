@@ -19,6 +19,7 @@
     "lint:fix": "eslint . --fix",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "typecheck": "tsc -p tsconfig.test.json",
     "fuzz": "npm run build && node fuzz/validate.fuzz.js && node fuzz/url.fuzz.js"
   },
   "exports": {

@@ -20,6 +20,8 @@ jobs:
 
     outputs:
       npm-tag: ${{ steps.channel.outputs.npm-tag }}
+      version: ${{ steps.version.outputs.version }}
+      integrity: ${{ steps.pack.outputs.integrity }}
 
     steps:
       - name: Checkout code
@@ -61,16 +63,50 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Verify registry signatures of dependencies
+        run: npm audit signatures
+
+      - name: Audit dependencies against the GitHub Advisory Database
+        run: node scripts/security/audit.mjs
+
       - name: Build package (ESM + UMD)
         run: |
           npm run build
           npm run build:umd
 
+      - name: Run type check
+        run: npm run typecheck
+
       - name: Run tests
         run: npm test
 
-      - name: Verify npm package contents
-        run: npm pack --dry-run
+      - name: Pack package
+        id: pack
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          npm pack --pack-destination package
+          TARBALL="package/valitype-$VERSION.tgz"
+          test -f "$TARBALL"
+          INTEGRITY="$(node scripts/package/integrity.mjs "$TARBALL")"
+          echo "integrity=$INTEGRITY" >> "$GITHUB_OUTPUT"
+          echo "Packed $TARBALL ($INTEGRITY)"
+
+      - name: Lint package
+        run: npx publint run package/*.tgz --strict
+
+      - name: Check type resolution
+        run: npx attw package/*.tgz --ignore-rules cjs-resolves-to-esm
+
+      - name: Smoke test packed artifact
+        run: node scripts/package/smoke.mjs package/*.tgz --tooling
+
+      - name: Upload packed artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-package
+          path: package/*.tgz
+          if-no-files-found: error
 
   publish-npm:
     needs: preflight
@@ -83,8 +119,6 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -92,15 +126,36 @@ jobs:
           node-version: 26
           registry-url: 'https://registry.npmjs.org/'
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Download packed artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-package
+          path: package
 
-      - name: Build package (ESM + UMD)
-        run: |
-          npm run build
-          npm run build:umd
-
-      - name: Publish with provenance and signature
+      - name: Verify packed artifact integrity
         env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+          EXPECTED: ${{ needs.preflight.outputs.integrity }}
+        run: |
+          ACTUAL="$(node scripts/package/integrity.mjs "package/valitype-$VERSION.tgz")"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "Artifact integrity mismatch: expected $EXPECTED, got $ACTUAL"
+            exit 1
+          fi
+
+      - name: Check artifact and registry before publishing
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: node scripts/package/prepublish.mjs "package/valitype-$VERSION.tgz" "$VERSION" "$GITHUB_REPOSITORY"
+
+      - name: Publish validated artifact with provenance
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
           NPM_TAG: ${{ needs.preflight.outputs.npm-tag }}
-        run: npm publish --access public --tag "$NPM_TAG"
+        run: npm publish "package/valitype-$VERSION.tgz" --access public --tag "$NPM_TAG" --provenance
+
+      - name: Verify published integrity and provenance
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+          EXPECTED: ${{ needs.preflight.outputs.integrity }}
+        run: node scripts/package/verify-published.mjs "valitype@$VERSION" "$EXPECTED"

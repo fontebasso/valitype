@@ -10,7 +10,15 @@
 [![stars](https://img.shields.io/github/stars/fontebasso/valitype?style=flat)](https://github.com/fontebasso/valitype/stargazers)
 [![license](https://img.shields.io/npm/l/valitype)](LICENSE)
 
-Type-safe environment variable and runtime config validation for TypeScript and JavaScript — zero dependencies, structured errors, and built-in validators for common `process.env` and app config use cases.
+**Trust your values.** Strict, type-safe parsing for JavaScript and TypeScript.
+
+Applications receive many values as text: environment variables, command-line arguments, query parameters, headers and configuration entries. `valitype` turns each of those strings into a typed value with explicit, documented parsing rules, or throws a structured `ValidationError` that tells you which value failed and why.
+
+- **Strict parsing**: `' 1'`, `'1e3'`, `'0x10'` and `'TRUE'` are rejected instead of being coerced.
+- **Typed results**: the return type follows the rule (`number`, `boolean`, `string`).
+- **Structured errors**: every failure carries a `key` and a machine-readable `code`.
+- **Composable validators**: combine built-in and custom checks with `validators.all`.
+- **Zero runtime dependencies**.
 
 ## Installation
 
@@ -21,76 +29,126 @@ npm install valitype
 ## Quick start
 
 ```typescript
-import { validateValue, validators } from 'valitype'
+import { validateValue } from 'valitype'
 
+const port = validateValue('PORT', '8080', {
+  type: 'number',
+  min: 1,
+  max: 65535,
+  required: true,
+})
+// port: number = 8080
+
+validateValue('PORT', '80.5.1', { type: 'number' })
+// throws ValidationError: code 'INVALID_NUMBER', message 'PORT must be a valid number'
+```
+
+The first argument is the name used in error messages, the second is the raw string (or `undefined` when the value is absent), and the third is the rule.
+
+## Use cases
+
+The input is always a `string` or `undefined`, so the same rules apply wherever the text comes from.
+
+Environment variables:
+
+```typescript
 const config = {
   port: validateValue('PORT', process.env.PORT, { type: 'number', required: true }),
   debug: validateValue('DEBUG', process.env.DEBUG, { type: 'boolean', default: false }),
-  apiUrl: validateValue('API_URL', process.env.API_URL, { type: 'url', required: true }),
-  env: validateValue('NODE_ENV', process.env.NODE_ENV, {
-    type: { enum: ['development', 'production', 'test'] },
-    default: 'development',
-  }),
-  apiKey: validateValue('API_KEY', process.env.API_KEY, {
-    type: 'custom',
-    validator: validators.regex(/^[a-z0-9]{32}$/),
-    required: true,
-  }),
+  databaseUrl: validateValue('DATABASE_URL', process.env.DATABASE_URL, { type: 'url', required: true }),
 }
 ```
 
-If any value fails, a `ValidationError` is thrown with the field name, the received value, and a machine-readable code. Before your app ever starts.
+Command-line arguments, using Node.js `util.parseArgs`:
 
-## Why valitype
+```typescript
+import { parseArgs } from 'node:util'
 
-- **Zero dependencies**: nothing to audit, nothing to break
-- **Type-safe by default**: `validateValue` returns the correct TypeScript type based on the rule
-- **Structured errors**: `ValidationError` carries `key`, `value`, and `code` so you can handle failures programmatically
-- **Strict by design**: numbers reject hex and scientific notation; URLs follow RFC 3986/3987; dates must exist in the calendar; `required` rejects empty strings
+const { values } = parseArgs({ options: { retries: { type: 'string' } } })
+const retries = validateValue('--retries', values.retries, { type: 'number', min: 0, default: 3 })
+```
 
-## Why not Zod, Joi, or Yup?
+Query parameters and headers, using the Fetch API (`get` returns `null` when missing):
 
-[Zod](https://zod.dev/), [Joi](https://joi.dev/), and [Yup](https://github.com/jquense/yup) are great full schema validation libraries. Use them when you need complex object validation, nested schemas, arrays, forms, API payload validation, transformations, parsing pipelines, or advanced validation flows.
+```typescript
+const url = new URL(request.url)
+const page = validateValue('page', url.searchParams.get('page') ?? undefined, {
+  type: 'number',
+  min: 1,
+  default: 1,
+})
+const timeout = validateValue('x-timeout-ms', request.headers.get('x-timeout-ms') ?? undefined, {
+  type: 'number',
+  min: 0,
+  max: 30000,
+  default: 5000,
+})
+```
 
-Use `valitype` when you need focused TypeScript and JavaScript validation for environment variables, `process.env`, package options, feature flags, and runtime config:
+## Rules
 
-- Zero runtime dependencies
-- Simple primitive validation
-- Strict parsing for numbers, booleans, URLs, dates, enums, and custom rules
-- Structured errors for configuration failures
-- Small API designed for app startup and config validation
-
-`valitype` is not a replacement for Zod, Joi, or Yup. It is a small alternative when a full schema validation framework would be more than you need.
-
-## Node.js support
-
-`valitype` supports the following Node.js versions:
-
-| Node.js | Status    |
-| ------- | --------- |
-| 22      | Supported |
-| 24      | Supported |
-| 26      | Supported |
-
-The test suite runs against all supported Node.js versions to ensure compatibility across the supported runtime matrix.
-
-## Types
-
-| Rule | Returns | Notes |
+| Rule | Returns | Accepts |
 |---|---|---|
-| `{ type: 'string' }` | `string` | |
-| `{ type: 'number' }` | `number` | Decimal only — rejects hex, scientific notation |
-| `{ type: 'boolean' }` | `boolean` | Accepts `'true'` or `'false'` only |
-| `{ type: 'url' }` | `string` | RFC 3986 URI with `scheme://`, any scheme, international characters allowed |
-| `{ type: { enum: string[] } }` | `string` | Must be one of the listed values |
-| `{ type: 'custom', validator }` | `string` | Bring your own logic |
+| `{ type: 'string' }` | `string` | Any string, optionally constrained |
+| `{ type: 'number' }` | `number` | Decimal numbers, see [Numbers](#numbers) |
+| `{ type: 'boolean' }` | `boolean` | `'true'` or `'false'` only |
+| `{ type: 'url' }` | `string` | URIs with `scheme://`, see [URLs](#urls) |
+| `{ type: { enum: string[] } }` | `string` | One of the listed values, case-sensitive |
+| `{ type: 'custom', validator }` | `string` | Values accepted by your validator |
 
-All types accept `required?: boolean`, `default?: T` and `message?: string`.
+Every rule accepts `required`, `default` and `message`:
 
-- `required: true` rejects both a missing value and an empty string.
-- `message` replaces the message of every failure of the rule; the `code` is kept.
+- **Absent values**: only `undefined` is absent. An absent value takes the `default` when one is set; otherwise `validateValue` returns `undefined`.
+- **`required: true`** rejects an absent value and the empty string with `REQUIRED`.
+- **Empty strings** are present values. Without `required`, `''` is parsed by the rule: it is returned by `string` rules and rejected by `number`, `boolean`, `url` and `enum` rules.
+- **`default`** values are parsed and validated like any other input, so a default that breaks the rule throws.
+- **`message`** replaces the message of every failure of the rule; the `code` is kept.
 
-### String options
+The TypeScript return type does not include `undefined` for rules without `required` or `default`, although `validateValue` returns `undefined` for an absent value in that case. Use `required: true` or a `default` when the value must be present.
+
+## Parsing semantics
+
+### Numbers
+
+A number must match `-?digits` or `-?digits.digits` using ASCII digits, and its value must be representable as a finite JavaScript number.
+
+| Input | Result |
+|---|---|
+| `'42'`, `'-3.5'`, `'0001'` | `42`, `-3.5`, `1` (leading zeros are read as decimal) |
+| `'-0'` | `-0` |
+| `''`, `' 1'`, `'+1'`, `'.5'`, `'1.'`, `'1e3'`, `'0x10'`, `'1_000'`, `'Infinity'`, `'NaN'` | `INVALID_NUMBER` |
+| a value too large for a JavaScript number (more than 1.7976931348623157e308) | `INVALID_NUMBER` |
+| a non-zero value too small to be distinguished from zero (below about 5e-324) | `INVALID_NUMBER` |
+
+Values are converted with the IEEE 754 double-precision rules used by `Number()`. Decimal fractions such as `'0.1'` and integers above `Number.MAX_SAFE_INTEGER` are rounded to the nearest representable number: `'9007199254740993'` becomes `9007199254740992`. Keep identifiers and other large integers as strings with `{ type: 'string', pattern: /^\d+$/ }`.
+
+| Option | Code | Notes |
+|---|---|---|
+| `min` | `BELOW_MIN` | Inclusive, checked after parsing |
+| `max` | `ABOVE_MAX` | Inclusive, checked after parsing |
+
+### Booleans
+
+Only `'true'` and `'false'` are accepted. `'TRUE'`, `'1'`, `'yes'` and `''` fail with `INVALID_BOOLEAN`.
+
+### URLs
+
+`url` follows the RFC 3986 generic syntax with RFC 3987 international characters and requires `scheme://`. Any scheme is accepted (`https://`, `postgres://`, `redis://`, `file://`), while values such as `mailto:user@example.com` or URLs with unencoded spaces fail with `INVALID_URL`.
+
+The check is syntactic. It does not verify that a host is present (`'http://'` is accepted), that a port is within `0`–`65535`, or that the host resolves. Combine it with a pattern when you need more:
+
+```typescript
+validateValue('API_URL', process.env.API_URL, {
+  type: 'custom',
+  validator: validators.all(validators.url(), validators.regex(/^https:\/\/[^/:]+/i, 'Must be an https URL with a host')),
+})
+```
+
+### Enums
+
+The value must be exactly one of the listed strings. Matching is case-sensitive and there is no trimming.
+
+### Strings
 
 ```typescript
 validateValue('API_KEY', process.env.API_KEY, {
@@ -110,12 +168,14 @@ validateValue('LAUNCH_DATE', process.env.LAUNCH_DATE, { type: 'string', format: 
 | `pattern` | `PATTERN_MISMATCH` | `RegExp` or any `{ test(value): boolean }`, not anchored |
 | `minLength` | `TOO_SHORT` | Inclusive, counts code points |
 | `maxLength` | `TOO_LONG` | Inclusive, counts code points |
-| `format: 'json'` | `INVALID_FORMAT` | |
-| `format: 'date'` | `INVALID_FORMAT` | `YYYY-MM-DD`, must exist in the calendar |
+| `format: 'json'` | `INVALID_FORMAT` | Accepted by `JSON.parse` |
+| `format: 'date'` | `INVALID_FORMAT` | `YYYY-MM-DD`, must exist in the proleptic Gregorian calendar |
 
-Checks run in this order and stop at the first failure.
+Checks run in this order and stop at the first failure: `pattern`, `minLength`, `maxLength`, `format`. Because `pattern` runs first, `maxLength` does not limit the input that reaches your regular expression.
 
-`pattern` accepts a `Matcher` so you can plug in a linear-time engine such as RE2 for values you do not control:
+A `RegExp` with the `g` or `y` flag is evaluated from the start of the value on every call, and its `lastIndex` is left unchanged.
+
+`pattern` accepts a `Matcher`, so you can plug in a linear-time engine such as RE2 for values you do not control:
 
 ```typescript
 import { RE2JS } from 're2js'
@@ -127,16 +187,9 @@ validateValue('SLUG', process.env.SLUG, {
 })
 ```
 
-### Number options
-
-| Option | Code | Notes |
-|---|---|---|
-| `min` | `BELOW_MIN` | Inclusive |
-| `max` | `ABOVE_MAX` | Inclusive |
-
 ## Built-in validators
 
-Use these with `{ type: 'custom', validator: ... }`.
+Use these with `{ type: 'custom', validator: ... }`. Each returns `true` or an error message.
 
 ```typescript
 validators.regex(/^[A-Z]{3}$/, 'Must be 3 uppercase letters')
@@ -157,21 +210,20 @@ validators.all(
   validators.regex(/^[A-Z]/),
   validators.oneOf(['Alpha', 'Beta', 'Gamma'])
 )
-
-validators.all(
-  validators.url(),
-  validators.regex(/^https?:\/\//i, 'Must be http or https')
-)
 ```
 
-`validators.date('YYYY-MM-DD')` enforces the format and, when the format has `YYYY`, `MM` and `DD`, that the date exists (`2023-02-30` fails). `validators.awsArn()` supports all AWS partitions: `aws`, `aws-cn`, and `aws-us-gov`.
+- `validators.range(min, max)` parses the value with the same rules as `type: 'number'`.
+- `validators.date(format)` checks the value against `format`. When the format contains `YYYY`, `MM` and `DD`, the date must also exist (`2023-02-30` fails).
+- `validators.date()` without a format, and formats that do not contain all of `YYYY`, `MM` and `DD`, fall back to the JavaScript `Date` parser. Its accepted inputs are implementation-defined: for example, `validators.date()` accepts `'2023-02-30'`, and `validators.date('MM/YYYY')` rejects `'12/2020'` in Node.js. Prefer `format: 'date'` or a full `YYYY`/`MM`/`DD` format.
+- `validators.awsArn()` supports the `aws`, `aws-cn` and `aws-us-gov` partitions.
+- Custom validators that throw are not converted into `ValidationError`; the original exception propagates.
 
 ## Error handling
 
-Every failure throws a `ValidationError`:
+Every validation failure throws a `ValidationError`:
 
 ```typescript
-import { ValidationError } from 'valitype'
+import { validateValue, ValidationError } from 'valitype'
 
 try {
   validateValue('PORT', '0xff', { type: 'number', required: true })
@@ -187,22 +239,45 @@ try {
 
 Available codes: `REQUIRED` · `INVALID_NUMBER` · `INVALID_BOOLEAN` · `INVALID_URL` · `INVALID_ENUM` · `INVALID_CUSTOM` · `TOO_SHORT` · `TOO_LONG` · `PATTERN_MISMATCH` · `INVALID_FORMAT` · `BELOW_MIN` · `ABOVE_MAX` · `UNKNOWN_RULE`
 
+> **Sensitive values.** `err.value` holds the raw input, and it is an enumerable property: `JSON.stringify(err)`, `console.log(err)` and error reporting tools can include it. When the input may be a secret, log `err.key`, `err.code` and `err.message` instead of the error object. Built-in messages do not include the input, but messages returned by your custom validators or set with `message` are used as written.
+
+## Runtime compatibility
+
+`valitype` is published as an ES module with TypeScript declarations, plus a browser build that exposes a `Valitype` global.
+
+| Environment | Status |
+|---|---|
+| Node.js 22, 24, 26 with `import` | Tested on the latest release of each line |
+| Node.js 22, 24, 26 with `require()` | Tested on the latest release of each line. According to the Node.js documentation, `require()` of ES modules is available without a flag from 22.12 and stops printing an `ExperimentalWarning` from 22.13. On Node.js 22.0–22.11, use `import()` |
+| TypeScript with `moduleResolution` `bundler`, `node16` or `nodenext` | Tested with TypeScript 6.0. CommonJS files need `module: "nodenext"`; with `module: "node16"`, TypeScript rejects `require` of ES modules |
+| esbuild | Tested. Other bundlers resolve the package through the standard `exports` field but are not tested |
+| `dist/valitype.umd.js` | An IIFE, not a UMD module: it defines a global `Valitype` and is compiled for ES2017. Tested in a Node.js VM context, not in browsers |
+| Browsers, Bun, Deno, Cloudflare Workers, other runtimes | Not verified |
+
+The library code does not use platform-specific APIs, but only the environments marked as tested are covered by automated checks. The package is marked as free of side effects.
+
+Use a security-maintained Node.js release line on its latest patch release. Supported release lines and the end-of-life policy are described in [SECURITY.md](SECURITY.md#supported-runtimes).
+
+## When to use something else
+
+[Zod](https://zod.dev/), [Valibot](https://valibot.dev/), [ArkType](https://arktype.io/), [Joi](https://joi.dev/) and [Yup](https://github.com/jquense/yup) are schema libraries. Use them when you need to validate objects, arrays, nested data, unions or transformations.
+
+`valitype` focuses on a single job: parsing one string into one typed value with strict, predictable rules. It does not validate objects or arrays and does not accept non-string input.
+
+## Security
+
+- Zero runtime dependencies.
+- Published from GitHub Actions with npm Trusted Publishing and provenance.
+- CodeQL code scanning through the GitHub default setup.
+
+Read [SECURITY.md](SECURITY.md) for the security model, its limitations and how to report a vulnerability.
+
 ## Migrating from 3.x
 
 - `required: true` now rejects an empty string with `REQUIRED`. Drop `required` if an empty value is valid.
 - `url` accepts any scheme (`postgres://`, `redis://`, `file://`...) and follows RFC 3986/3987 instead of the WHATWG parser. To keep http/https only, use `{ type: 'custom', validator: validators.all(validators.url(), validators.regex(/^https?:\/\//i)) }`.
 - `validators.date(format)` rejects dates that do not exist, such as `2023-02-30`.
 - `errorMessage` on custom rules is now `message`.
-
-## Security and supply chain
-
-`valitype` is built with a minimal and transparent supply chain:
-
-- Zero runtime dependencies
-- Automated tests on GitHub Actions
-- Published with npm Trusted Publishing and provenance
-- CodeQL code scanning enabled via GitHub default setup
-- MIT licensed
 
 ## Contributing
 
